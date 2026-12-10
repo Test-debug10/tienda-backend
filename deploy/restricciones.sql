@@ -1,7 +1,7 @@
--- Restricciones CHECK de la base tienda_gamer (PostgreSQL).
+-- Restricciones CHECK de la base (PostgreSQL; en EC2 la base es carrito_compras).
 -- Hibernate las crea solo cuando la tabla es nueva; este script las agrega a una base que ya existía.
 -- Se puede correr varias veces: borra cada restricción si existe y la vuelve a crear.
--- Uso en la instancia: sudo -u postgres psql -d tienda_gamer -f restricciones.sql
+-- Uso en la instancia: sudo -u postgres psql -d carrito_compras -f restricciones.sql
 
 BEGIN;
 
@@ -23,6 +23,12 @@ ALTER TABLE detalle_orden ADD CONSTRAINT ck_detalle_subtotal CHECK (subtotal = c
 
 ALTER TABLE ordenes DROP CONSTRAINT IF EXISTS ck_ordenes_total;
 ALTER TABLE ordenes ADD CONSTRAINT ck_ordenes_total CHECK (total >= 0);
+
+-- Estados de la orden: Hibernate creó esta lista antes de Webpay (sin PENDIENTE ni RECHAZADA)
+-- y con ddl-auto=update no la actualiza, así que se reemplaza a mano.
+ALTER TABLE ordenes DROP CONSTRAINT IF EXISTS ordenes_estado_check;
+ALTER TABLE ordenes ADD CONSTRAINT ordenes_estado_check
+    CHECK (estado IN ('PENDIENTE', 'PAGADA', 'ENVIADA', 'ENTREGADA', 'CANCELADA', 'RECHAZADA'));
 
 COMMIT;
 
