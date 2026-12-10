@@ -105,7 +105,13 @@ public class OrdenService {
         if (orden.getEstado() == EstadoOrden.CANCELADA) {
             throw new ReglaNegocioException("La orden ya está cancelada");
         }
-        if (nuevoEstado == EstadoOrden.CANCELADA) {
+        if ((orden.getEstado() == EstadoOrden.PENDIENTE || orden.getEstado() == EstadoOrden.RECHAZADA)
+                && (nuevoEstado == EstadoOrden.PAGADA
+                || nuevoEstado == EstadoOrden.ENVIADA
+                || nuevoEstado == EstadoOrden.ENTREGADA)) {
+            throw new ReglaNegocioException("Solo una transacción Webpay aprobada puede confirmar esta orden");
+        }
+        if (nuevoEstado == EstadoOrden.CANCELADA && tieneStockDescontado(orden.getEstado())) {
             devolverStock(orden);
         }
         orden.setEstado(nuevoEstado);
@@ -115,10 +121,16 @@ public class OrdenService {
     @Transactional
     public void eliminar(Long id) {
         Orden orden = buscar(id);
-        if (orden.getEstado() != EstadoOrden.CANCELADA) {
+        if (tieneStockDescontado(orden.getEstado())) {
             devolverStock(orden);
         }
         ordenRepository.delete(orden);
+    }
+
+    private boolean tieneStockDescontado(EstadoOrden estado) {
+        return estado == EstadoOrden.PAGADA
+                || estado == EstadoOrden.ENVIADA
+                || estado == EstadoOrden.ENTREGADA;
     }
 
     private void devolverStock(Orden orden) {

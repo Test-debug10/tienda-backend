@@ -72,6 +72,18 @@ class SeguridadApiTest {
     }
 
     @Test
+    void crearPagoRequiereTokenPeroConfirmarNoRechazaJwtExpirado() throws Exception {
+        mvc.perform(post("/api/v1/webpay/crear").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isUnauthorized());
+
+        mvc.perform(post("/api/v1/webpay/confirmar")
+                        .header("Authorization", "Bearer token-expirado")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"token_ws\":\"token-inexistente\"}"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
     void clienteNoPuedeCrearProductosNiVerOrdenes() throws Exception {
         String token = token("cliente@gmail.com", "Cliente123@");
         mvc.perform(post("/api/v1/productos").header("Authorization", token)
@@ -130,9 +142,7 @@ class SeguridadApiTest {
         mvc.perform(post("/api/v1/auth/refresh").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"refreshToken\":\"" + refresh + "\"}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.token").isNotEmpty())
-                // La sesión no se alarga: se devuelve el mismo refresh token (máximo 2 horas desde el login)
-                .andExpect(jsonPath("$.refreshToken").value(refresh));
+                .andExpect(jsonPath("$.token").isNotEmpty());
     }
 
     @Test

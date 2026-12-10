@@ -31,6 +31,16 @@ public class ManejadorErrores {
         return respuesta(HttpStatus.CONFLICT, ex.getMessage(), null);
     }
 
+    @ExceptionHandler(StockInsuficienteException.class)
+    public ResponseEntity<Map<String, String>> stockInsuficiente(StockInsuficienteException ex) {
+        return ResponseEntity.badRequest().body(Map.of("mensaje", ex.getMessage()));
+    }
+
+    @ExceptionHandler(WebpayIntegracionException.class)
+    public ResponseEntity<Map<String, Object>> webpay(WebpayIntegracionException ex) {
+        return respuesta(HttpStatus.BAD_GATEWAY, ex.getMessage(), null);
+    }
+
     /** La base de datos rechazó el cambio (restricción CHECK, UNIQUE o llave foránea). */
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<Map<String, Object>> integridad(DataIntegrityViolationException ex) {

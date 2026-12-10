@@ -86,6 +86,11 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, API + "/auth/login", API + "/auth/registro", API + "/auth/refresh").permitAll()
                         .requestMatchers(API + "/auth/**").authenticated()
 
+                        // Webpay: el retorno no debe depender de que el JWT del navegador siga vigente
+                        .requestMatchers(HttpMethod.POST, API + "/webpay/confirmar").permitAll()
+                        .requestMatchers(HttpMethod.POST, API + "/webpay/crear").hasAnyRole("CLIENTE", "ADMIN")
+                        .requestMatchers(API + "/webpay/**").authenticated()
+
                         // Catálogo público (el reporte de stock crítico es interno)
                         .requestMatchers(HttpMethod.GET, API + "/productos/stock-critico").hasAnyRole("ADMIN", "VENDEDOR")
                         .requestMatchers(HttpMethod.GET, API + "/productos/**", API + "/categorias/**").permitAll()

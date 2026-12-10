@@ -43,6 +43,14 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     }
 
     @Override
+    protected boolean shouldNotFilter(HttpServletRequest request) {
+        String confirmationPath = "/api/v1/webpay/confirmar";
+        return "POST".equals(request.getMethod())
+                && (confirmationPath.equals(request.getServletPath())
+                || request.getRequestURI().endsWith(confirmationPath));
+    }
+
+    @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
                                     FilterChain filterChain) throws ServletException, IOException {
         String header = request.getHeader("Authorization");

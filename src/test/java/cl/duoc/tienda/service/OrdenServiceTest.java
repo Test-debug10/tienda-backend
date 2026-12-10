@@ -124,4 +124,51 @@ class OrdenServiceTest {
         assertEquals(14, teclado.getStock());
         assertEquals(EstadoOrden.CANCELADA, orden.getEstado());
     }
+
+    @Test
+    void cancelarOrdenPendienteNoDevuelveStockQueNuncaSeDesconto() {
+        Orden orden = ordenConDetalle(EstadoOrden.PENDIENTE);
+        when(ordenRepository.findById(9L)).thenReturn(Optional.of(orden));
+
+        ordenService.cambiarEstado(9L, EstadoOrden.CANCELADA);
+
+        assertEquals(10, teclado.getStock());
+        assertEquals(EstadoOrden.CANCELADA, orden.getEstado());
+    }
+
+    @Test
+    void eliminarOrdenRechazadaNoDevuelveStockQueNuncaSeDesconto() {
+        Orden orden = ordenConDetalle(EstadoOrden.RECHAZADA);
+        when(ordenRepository.findById(9L)).thenReturn(Optional.of(orden));
+
+        ordenService.eliminar(9L);
+
+        assertEquals(10, teclado.getStock());
+        verify(ordenRepository).delete(orden);
+    }
+
+    @Test
+    void noPermiteMarcarManualmenteComoPagadaUnaOrdenPendiente() {
+        Orden orden = ordenConDetalle(EstadoOrden.PENDIENTE);
+        when(ordenRepository.findById(9L)).thenReturn(Optional.of(orden));
+
+        assertThrows(ReglaNegocioException.class,
+                () -> ordenService.cambiarEstado(9L, EstadoOrden.PAGADA));
+        assertEquals(10, teclado.getStock());
+        assertEquals(EstadoOrden.PENDIENTE, orden.getEstado());
+    }
+
+    private Orden ordenConDetalle(EstadoOrden estado) {
+        Orden orden = new Orden();
+        orden.setId(9L);
+        orden.setEstado(estado);
+        DetalleOrden detalle = new DetalleOrden();
+        detalle.setProducto(teclado);
+        detalle.setNombreProducto("Teclado");
+        detalle.setCantidad(4);
+        detalle.setPrecioUnitario(40000);
+        detalle.setSubtotal(160000);
+        orden.agregarDetalle(detalle);
+        return orden;
+    }
 }

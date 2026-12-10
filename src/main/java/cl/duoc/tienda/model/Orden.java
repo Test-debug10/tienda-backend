@@ -49,6 +49,15 @@ public class Orden {
     @Column(nullable = false)
     private Integer total = 0;
 
+    @Column(length = 100)
+    private String webpayToken;
+
+    @Column(length = 30)
+    private String buyOrder;
+
+    @Column(length = 30)
+    private String codigoAutorizacion;
+
     @OneToMany(mappedBy = "orden", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
     private List<DetalleOrden> detalles = new ArrayList<>();
 
@@ -86,6 +95,12 @@ public class Orden {
     public void setIndicaciones(String indicaciones) { this.indicaciones = indicaciones; }
     public Integer getTotal() { return total; }
     public void setTotal(Integer total) { this.total = total; }
+    public String getWebpayToken() { return webpayToken; }
+    public void setWebpayToken(String webpayToken) { this.webpayToken = webpayToken; }
+    public String getBuyOrder() { return buyOrder; }
+    public void setBuyOrder(String buyOrder) { this.buyOrder = buyOrder; }
+    public String getCodigoAutorizacion() { return codigoAutorizacion; }
+    public void setCodigoAutorizacion(String codigoAutorizacion) { this.codigoAutorizacion = codigoAutorizacion; }
     public List<DetalleOrden> getDetalles() { return detalles; }
     public void setDetalles(List<DetalleOrden> detalles) { this.detalles = detalles; }
 }
