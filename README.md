@@ -1,137 +1,78 @@
-# Videogiochis — Tienda En Línea
+# Videogiochis — Tienda Backend (Spring Boot API)
 
-Plataforma de comercio electrónico construida con **React** y **Vite** para la tienda **Videogiochis**, desplegada en **AWS EC2** con dominio `https://videogiochis.duckdns.org` e integración con **Transbank Webpay**. Incluye catálogo con filtros, carrito de compras, checkout con Webpay, páginas de productos y blog, registro y autenticación de usuarios con JWT, y paneles de administración/gestión.
+API RESTful construida con **Spring Boot**, **Spring Security + JWT**, **Spring Data JPA** y **PostgreSQL** para la plataforma de comercio electrónico **Videogiochis**. Gestiona el catálogo de productos y categorías, la autenticación y control de acceso por roles, el procesamiento de órdenes, la actualización transaccional de stock y la integración de pagos en línea con **Transbank Webpay Plus**.
 
-## Dominio y accesos principales
+## Dominio y acceso
 
-- **Sitio productivo (HTTPS):** `https://videogiochis.duckdns.org`
-- **Acceso directo por IP elástica (HTTP):** `http://52.5.171.74` (API en `/api/v1`)
-- **Swagger UI / OpenAPI 3:** `http://52.5.171.74:8080/swagger-ui/index.html` (esquema JSON en `/v3/api-docs`)
+* **Dominio público en producción (HTTPS / SSL):** `https://videogiochis.duckdns.org`
+* **API Base URL en producción:** `https://videogiochis.duckdns.org/api/v1` (enrutada vía Nginx hacia `http://127.0.0.1:8080`)
+* **IP elástica AWS EC2:** `52.5.171.74`
+* **Documentación interactiva Swagger UI / OpenAPI 3:** `http://52.5.171.74:8080/swagger-ui/index.html` (esquema JSON en `/v3/api-docs`)
 
-## Desarrollo local
+## Stack tecnológico y dependencias principales
 
-```sh
-npm install
-npm run dev
-```
+* **Java 17+ / Spring Boot 3:** Web, Spring Security, Spring Data JPA (Hibernate) y Bean Validation.
+* **Autenticación y Seguridad:** JSON Web Tokens (**JWT** con `jjwt`) y cifrado de contraseñas con **BCrypt**.
+* **Base de Datos:** **PostgreSQL** (`org.postgresql:postgresql`) en producción y H2 en memoria para perfiles de prueba aislados.
+* **Documentación API:** **Springdoc OpenAPI (`springdoc-openapi-starter-webmvc-ui`)**.
+* **Pasarela de Pagos — Transbank SDK (`cl.transbank:transbank-sdk-java`):** Se integró el SDK oficial de Transbank para Java (`WebpayPlus.Transaction`), permitiendo crear transacciones de pago (`create`) enviando `buy_order`, `session_id`, `amount` y `return_url`, recibir el `webpay_token` de sesión y confirmar el estado del pago (`commit`) tras el retorno del cliente. Al aprobarse la transacción (`AUTHORIZED`), el backend registra el `codigo_autorizacion`, actualiza la orden a estado `PAGADA` y descuenta el inventario de forma atómica.
 
-Validaciones:
+## Arquitectura y endpoints principales
 
-```sh
-npm run lint
-npm run test:run
-npm run build
-```
+* `POST /api/v1/auth/login` y `POST /api/v1/auth/refresh`: Autenticación con JWT y renovación de tokens.
+* `GET /api/v1/auth/me`: Obtención del perfil y rol del usuario autenticado.
+* `/api/v1/productos` y `/api/v1/categorias`: Gestión del catálogo (lectura pública; creación, edición y eliminación protegidas para rol `ADMIN`).
+* `/api/v1/ordenes`: Creación de órdenes (`POST`), consulta de historial por usuario o administración (`GET`), inicio de transacción Webpay y confirmación de retorno (`commit`), persistiendo tanto la cabecera (`ordenes`) como los ítems comprados (`detalle_orden`).
+* `/api/v1/usuarios`: Administración de cuentas y roles (`ADMIN`, `VENDEDOR`, `CLIENTE`).
 
-Para ejecutar las pruebas en modo watch durante el desarrollo:
+### Cuentas de prueba configuradas
 
-```sh
-npm test
-```
-
-Para ejecutar las pruebas de navegador en Chromium real con Playwright:
-
-```sh
-npm run test:browser
-```
-
-La suite habitual usa **Vitest** con `jsdom`; las pruebas `*.browser.test.jsx` corren en Chromium. Los matchers de `@testing-library/jest-dom` y la limpieza de React Testing Library se configuran en `src/test/setup.js`.
-
-### Pruebas unitarias y de integración en el Frontend
-
-El proyecto cuenta con múltiples niveles de pruebas para validar componentes, estado, servicios, utilidades y flujos de usuario:
-
-- **Vitest + React Testing Library (`src/test/*.test.jsx` / `*.test.js`):** Cubren renderizado, interacción de usuario, navegación, carrito, checkout y funciones utilitarias (`npm run test:run` o `npm test`).
-- **Playwright (`npm run test:browser`):** Pruebas end-to-end / de navegador en Chromium real (`*.browser.test.jsx`).
-- **Jasmine + Karma (`src/specs/*.spec.js`):** Pruebas organizadas por categorías (`renderizado`, `props`, `estado`, `eventos`, `mocks-api` con `spyOn` de Jasmine y `utilidades`), ejecutables con:
-
-```sh
-npm run test:karma
-```
-
-Al finalizar `npm run test:karma`, se genera el reporte de cobertura en `coverage/karma/html/index.html` mediante `karma.conf.cjs` (`esbuild` para compilar JSX e Istanbul para instrumentar `src`).
-
-## Integración con el backend y Transbank Webpay
-
-El frontend consume la API REST del proyecto **tienda-backend** (**Spring Boot** + **JWT**), disponible en [https://github.com/Test-debug10/tienda-backend](https://github.com/Test-debug10/tienda-backend).
-
-Hay distintas formas de ejecutar y probar el frontend:
-
-| Modo / Comando | URL Base / API | Cuándo usarlo |
-|---|---|---|
-| Producción HTTPS (`Nginx` + DuckDNS) | `https://videogiochis.duckdns.org` (API en `/api/v1`) | Uso productivo y pruebas reales de flujo / Webpay con HTTPS |
-| Producción AWS EC2 (`Nginx` IP) | `http://52.5.171.74` (API en `/api/v1`) | Frontend compilado (`dist/`) servido por Nginx y proxy hacia el puerto `8080` |
-| `npm run dev:ec2` | `http://52.5.171.74:8080/api/v1` | Desarrollo local apuntando al backend en AWS EC2 |
-| `npm run dev` | `http://localhost:8080/api/v1` | Desarrollo 100% local levantando el backend con `./mvnw spring-boot:run` |
-
-La URL del modo EC2 local está configurada en `.env.ec2`, mientras que para el build servido tras Nginx se utiliza ruta relativa (`VITE_API_URL=/api/v1`).
-
-### Cuentas de prueba
-
-| Rol | Correo | Contraseña | Qué puede hacer |
+| Rol | Correo | Contraseña | Permisos en API |
 |---|---|---|---|
-| Administrador | `admin@duoc.cl` | `Admin1234@` | Gestionar productos, categorías, órdenes, usuarios y contenido |
-| Vendedor | `vendedor@duoc.cl` | `Vendedor123@` | Consultar productos y órdenes (lista y detalle), sin modificar |
-| Cliente | `cliente@gmail.com` | `Cliente123@` | Comprar en la tienda, pagar con Webpay y ver sus compras |
+| Administrador | `admin@duoc.cl` | `Admin1234@` | Acceso total a productos, categorías, órdenes y usuarios |
+| Vendedor | `vendedor@duoc.cl` | `Vendedor123@` | Consulta de productos y órdenes (sin permisos de escritura) |
+| Cliente | `cliente@gmail.com` | `Cliente123@` | Creación de órdenes, pago con Webpay y consulta de sus compras |
 
-### Arquitectura del frontend y flujo de pago
-
-- **`src/api/cliente.js`:** Instancia de **axios** con interceptor que adjunta `Authorization: Bearer <token>` y, ante un `401`, renueva el token mediante `/auth/refresh` reintentando la petición original.
-- **`src/api/servicios.js`:** Centraliza las llamadas a la API (`productosApi`, `ordenesApi`, `usuariosApi`, etc.).
-- **`src/context/AuthContext.jsx`:** Persiste la sesión (`sesionTienda`: token, refresh token y usuario) en `localStorage`, valida la sesión al iniciar con `GET /auth/me`, cierra sesión al expirar el refresh token y sincroniza el estado entre pestañas.
-- **`src/components/RutaProtegida.jsx` y `src/utils/permisos.js`:** Controlan la visibilidad y acceso de rutas y acciones según el rol en la interfaz (respaldado siempre por la validación de roles en el backend).
-- **Flujo de compra y Transbank Webpay:** Carrito → `/checkout` → creación/inicio de orden y transacción Webpay (`buy_order`, `webpay_token`, `codigo_autorizacion`) → redirección a pasarela Webpay → retorno y confirmación del estado de la orden en la base de datos → `/compra-exitosa/:id` (estado `PAGADA`) o `/compra-fallida`.
-
-Los blogs y textos de "Nosotros" y "Contacto" continúan gestionándose en el navegador.
-
-## Despliegue en Producción y Operación por SSH (AWS EC2)
-
-La aplicación completa se encuentra desplegada en una instancia **AWS EC2 (Amazon Linux 2023)** (`52.5.171.74`), asociada al dominio `videogiochis.duckdns.org`:
-
-- **Dominio y Proxy Inverso (`Nginx`):** Sirve el frontend compilado de React (`/var/www/tienda-frontend`) con soporte SPA (`try_files $uri $uri/ /index.html`), expone el dominio `videogiochis.duckdns.org` y redirige las peticiones `/api/` hacia el backend en `http://127.0.0.1:8080`.
-- **Backend (`Spring Boot`):** Ejecutado en la instancia EC2 (`tienda-backend.jar` / servicio `tienda-backend.service`) en el puerto `8080`.
-- **Base de Datos (`PostgreSQL`):** Base `carrito_compras` en el servidor EC2 con persistencia real de `categorias`, `productos`, `ordenes`, `detalle_orden` y `usuarios` (contraseñas cifradas con BCrypt), registrando estados de orden (`PENDIENTE`, `PAGADA`) y datos de Webpay (`buy_order`, `codigo_autorizacion`, `webpay_token`).
-- **Documentación y Pruebas API (`Swagger UI` / OpenAPI 3):** Disponible en `http://52.5.171.74:8080/swagger-ui/index.html` (`POST /api/v1/auth/login` para obtener el JWT y autorizar peticiones con esquema `Bearer`).
-
-### Conexión SSH y auditoría en la instancia EC2
-
-Comandos para conectarse por SSH a la instancia EC2, revisar el estado de los servicios, inspeccionar logs y verificar en tiempo real las tablas y registros de PostgreSQL:
+## Ejecución local y pruebas unitarias
 
 ```sh
-# 1. Conectarse a la instancia EC2 por SSH (reemplaza la ruta de tu clave .pem si aplica)
-ssh -i /ruta/a/tu-clave.pem ec2-user@52.5.171.74
+# Compilar y levantar el servidor local en puerto 8080
+./mvnw spring-boot:run
 
-# 2. Verificar estado del servicio PostgreSQL y procesos activos del backend / Nginx
-sudo systemctl status postgresql
-ps aux | grep -E "tienda-backend|nginx" | grep -v grep
-
-# 3. Revisar logs recientes del backend (útil para depurar órdenes y Webpay)
-tail -n 50 ~/backend.log
-
-# 4. Listar las tablas en la base de datos carrito_compras
-sudo -u postgres psql -d carrito_compras -c "\dt"
-
-# 5. Consultar usuarios, productos y órdenes (incluyendo estado y datos Webpay)
-sudo -u postgres psql -d carrito_compras -c "SELECT id, nombre, correo, rol FROM usuarios;"
-sudo -u postgres psql -d carrito_compras -c "SELECT id, nombre, precio, stock FROM productos ORDER BY id;"
-sudo -u postgres psql -d carrito_compras -c "SELECT id, correo, estado, total, buy_order, codigo_autorizacion, fecha FROM ordenes ORDER BY id DESC LIMIT 10;"
-
-# 6. Entrar a la consola interactiva de PostgreSQL (usar \x para vista expandida y \q para salir)
-sudo -u postgres psql -d carrito_compras
+# Ejecutar la suite completa de pruebas unitarias e integración
+mvn test
 ```
 
-## Validaciones en la base de datos
+* **Pruebas Unitarias (JUnit 5 + Mockito):** Validan la lógica de negocio de servicios, cálculo de totales, control de roles, manejo de tokens JWT y flujo de creación/confirmación de transacciones de Webpay mediante mocks.
+* **Pruebas de Integridad en Base de Datos (`RestriccionesBdTest`):** Verifican que PostgreSQL rechace registros inválidos (`stock < 0`, `precio <= 0`, `cantidad <= 0`) mediante restricciones `CHECK` y llaves foráneas.
 
-Además de las validaciones del backend, PostgreSQL aplica restricciones a nivel de motor para impedir datos inconsistentes incluso ante consultas SQL directas:
+## Despliegue en Producción (AWS EC2) y conexión SSH
+
+El backend se ejecuta empaquetado (`tienda-backend.jar`) sobre una instancia **AWS EC2 (Amazon Linux 2023)** gestionado con `systemd`, detrás de **Nginx** como proxy inverso con certificado SSL para `videogiochis.duckdns.org` y conectado a **PostgreSQL** (`carrito_compras`).
+
+```sh
+# 1. Conectarse por SSH a la instancia EC2
+ssh -i ruta/a/tu-llave.pem ec2-user@52.5.171.74
+
+# 2. Verificar el proceso activo del backend y el estado de PostgreSQL / Nginx
+ps aux | grep tienda-backend.jar | grep -v grep
+sudo systemctl status postgresql nginx
+
+# 3. Revisar logs en tiempo real del backend
+tail -f backend.log
+
+# 4. Auditar las tablas y órdenes pagadas con Webpay en PostgreSQL
+sudo -u postgres psql -d carrito_compras -c "\dt"
+sudo -u postgres psql -d carrito_compras -c "SELECT id, correo, estado, total, buy_order, codigo_autorizacion, webpay_token FROM ordenes ORDER BY id DESC LIMIT 5;"
+sudo -u postgres psql -d carrito_compras -c "SELECT id, nombre, precio, stock FROM productos ORDER BY id;"
+```
+
+## Validaciones y restricciones en PostgreSQL
 
 | Tabla | Restricción |
 |---|---|
 | `productos` | `precio > 0`, `precio_oferta IS NULL OR precio_oferta > 0`, `stock >= 0`, `stock_critico >= 0`, `codigo` UNIQUE |
 | `detalle_orden` | `cantidad > 0`, `precio_unitario > 0`, `subtotal = cantidad * precio_unitario` |
-| `ordenes` | `total >= 0` |
-| `usuarios` | `run` y `correo` UNIQUE |
+| `ordenes` | `total >= 0`, almacenamiento de `buy_order`, `codigo_autorizacion` y `webpay_token` |
+| `usuarios` | `run` y `correo` UNIQUE, contraseñas cifradas con BCrypt |
 | Relaciones | Llaves foráneas `productos → categorias`, `ordenes → usuarios`, `detalle_orden → ordenes` y `productos` |
-
-Hibernate genera los `CHECK` en tablas nuevas (anotaciones `@Check` en las entidades); para bases ya existentes las sentencias se encuentran en [`deploy/restricciones.sql`](deploy/restricciones.sql). Si la base rechaza una operación, la API responde `409`.
-
-El control de stock opera en tres capas: el carrito en el frontend impide superar el stock disponible, el backend rechaza compras insuficientes con `409`, y PostgreSQL mantiene `CHECK (stock >= 0)` como última barrera ante concurrencia. La prueba `RestriccionesBdTest` verifica que la base rechace stock negativo, precio `0` y cantidad `0`.
